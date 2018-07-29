@@ -5,7 +5,7 @@
 //! Instead of `std::env::args()` use `wild::args()`.
 //!
 //! The glob syntax on Windows is limited to `*`, `?`, and `[a-z]`/`[!a-z]` ranges.
-//! Glob characteres in quotes (`"*"`) are not expanded.
+//! Glob characters in quotes (`"*"`) are not expanded.
 //!
 //! Parsing of quoted arguments precisely follows Windows native syntax (`CommandLineToArgvW`, specifically)
 //! with all its weirdness.
@@ -15,8 +15,6 @@
 //! Use `wild::args()` instead of  `std::env::args()`.
 //!
 //! If you use [Clap](https://crates.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
-
-
 
 #[cfg(any(test,windows))]
 extern crate glob;
@@ -45,7 +43,7 @@ pub type Args = std::env::Args;
 /// assuming expansion has already been done by the shell.
 ///
 /// On Windows it emulates the glob expansion itself.
-/// The iterator will parse arguments incermentally and access
+/// The iterator will parse arguments incrementally and access
 /// the file system as it parses. This allows reading potentially huge lists of
 /// filenames, but it's not an atomic snapshot (use `.collect()` if you need that).
 #[cfg(not(windows))]
