@@ -1,6 +1,7 @@
 use globiter::*;
 use std::ffi::OsString;
 use glob;
+use std::fmt;
 
 /// Windows replacement for `std::env::ArgsOs`
 #[cfg_attr(test, allow(dead_code))]
@@ -68,6 +69,20 @@ impl Iterator for ArgsOs {
     }
 }
 
+impl fmt::Debug for Args {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.iter.fmt(f)
+    }
+}
+
+impl fmt::Debug for ArgsOs {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.args.as_ref().map(|args| args.fmt(f))
+            .unwrap_or_else(|| "".fmt(f))
+    }
+}
+
+
 #[test]
 fn finds_cargo_toml() {
     let cmd = "foo.exe _not_?a?_[f]ilename_ \"_not_?a?_[p]attern_\" Cargo.tom?".chars().map(|c| c as u16).collect::<Vec<_>>();
@@ -78,6 +93,7 @@ fn finds_cargo_toml() {
             current_arg_globs: None,
         },
     };
+    assert_eq!("\"foo.exe _not_?a?_[f]ilename_ \\\"_not_?a?_[p]attern_\\\" Cargo.tom?\"", format!("{:?}", iter));
     let args: Vec<_> = iter.collect();
     assert_eq!(4, args.len());
     assert_eq!("foo.exe", &args[0]);

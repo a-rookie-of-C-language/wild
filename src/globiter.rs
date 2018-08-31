@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 use parser;
+use std::fmt;
 
 pub(crate) struct ArgOs {
     pub pattern: OsString,
@@ -8,9 +9,14 @@ pub(crate) struct ArgOs {
 
 /// Iterator retuning glob-escaped arguments. Call `args()` to obtain it.
 #[must_use]
-#[derive(Debug)]
 pub(crate) struct GlobArgs<'a> {
     line: &'a [u16],
+}
+
+impl<'a> fmt::Debug for GlobArgs<'a> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        String::from_utf16_lossy(self.line).fmt(f)
+    }
 }
 
 #[cfg(windows)]
