@@ -4,7 +4,7 @@ use glob;
 
 /// Windows replacement for `std::env::Args`
 #[cfg_attr(test, allow(dead_code))]
-pub struct Args {
+pub struct ArgsOs {
     pub(crate) args: Option<GlobArgs<'static>>,
     pub(crate) current_arg_globs: Option<glob::Paths>,
 }
@@ -19,7 +19,7 @@ fn first_non_error<T,E,I>(iter: &mut I) -> Option<T> where I: Iterator<Item=Resu
     }
 }
 
-impl Iterator for Args {
+impl Iterator for ArgsOs {
     type Item = OsString;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -59,7 +59,7 @@ impl Iterator for Args {
 fn finds_cargo_toml() {
     let cmd = "foo.exe _not_?a?_[f]ilename_ \"_not_?a?_[p]attern_\" Cargo.tom?".chars().map(|c| c as u16).collect::<Vec<_>>();
     let args = GlobArgs::new(Box::leak(cmd.into_boxed_slice()));
-    let iter = Args {
+    let iter = ArgsOs {
         args: Some(args),
         current_arg_globs: None,
     };
@@ -75,7 +75,7 @@ fn finds_cargo_toml() {
 fn finds_readme_case_insensitive() {
     let cmd = "foo.exe _not_?a?_[f]ilename_ \"_not_?a?_[p]attern_\" read*.MD".chars().map(|c| c as u16).collect::<Vec<_>>();
     let args = GlobArgs::new(Box::leak(cmd.into_boxed_slice()));
-    let iter = Args {
+    let iter = ArgsOs {
         args: Some(args),
         current_arg_globs: None,
     };

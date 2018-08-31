@@ -2,7 +2,7 @@
 //!
 //! Unix shells expand command-line arguments like `a*`, `file.???` and pass them expanded to applications.
 //! On Windows `cmd.exe` doesn't do that, so this crate emulates the expansion there.
-//! Instead of `std::env::args()` use `wild::args()`.
+//! Instead of `std::env::args_os()` use `wild::args_os()`.
 //!
 //! The glob syntax on Windows is limited to `*`, `?`, and `[a-z]`/`[!a-z]` ranges.
 //! Glob characters in quotes (`"*"`) are not expanded.
@@ -12,9 +12,7 @@
 //!
 //! ## Usage
 //!
-//! Use `wild::args()` instead of  `std::env::args()`.
-//!
-//! If you use [Clap](https://crates.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
+//! Use `wild::args_os()` instead of  `std::env::args_os()`.
 
 #[cfg(any(test,windows))]
 extern crate glob;
@@ -27,6 +25,10 @@ mod argsiter;
 #[cfg(windows)]
 pub use argsiter::*;
 
+/// That was a mistake
+#[cfg(windows)]
+pub use argsiter::ArgsOs as Args;
+
 #[cfg(any(test,windows))]
 mod globiter;
 
@@ -36,6 +38,9 @@ mod globiter;
 /// On Windows it's a custom iterator that implements glog expansion.
 #[cfg(not(windows))]
 pub type Args = std::env::Args;
+
+#[cfg(not(windows))]
+pub type ArgsOs = std::env::ArgsOs;
 
 /// Returns an iterator of glob-expanded command-line arguments. Equivalent of `std::env::args()`.
 ///
@@ -51,6 +56,11 @@ pub fn args() -> Args {
     std::env::args()
 }
 
+#[cfg(not(windows))]
+pub fn args_os() -> ArgsOs {
+    std::env::args_os()
+}
+
 /// Returns an iterator of glob-expanded command-line arguments. Equivalent of `std::env::args()`.
 ///
 /// On Windows it emulates the glob expansion itself.
@@ -61,8 +71,14 @@ pub fn args() -> Args {
 /// On non-Windows platforms it returns `env::args()` as-is,
 /// assuming expansion has already been done by the shell.
 #[cfg(windows)]
-pub fn args() -> Args {
-    Args {
+pub fn args() -> ArgsOs {
+    args_os()
+}
+
+/// Same as `args()`, but returns `OsString`
+#[cfg(windows)]
+pub fn args_os() -> ArgsOs {
+    ArgsOs {
         args: globs(),
         current_arg_globs: None,
     }

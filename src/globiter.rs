@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use parser;
 
-pub(crate) struct Arg {
+pub(crate) struct ArgOs {
     pub pattern: OsString,
     pub text: OsString,
 }
@@ -28,7 +28,7 @@ trait LossyOsStringExt {
 impl LossyOsStringExt for OsString {}
 
 impl<'a> Iterator for GlobArgs<'a> {
-    type Item = Arg;
+    type Item = ArgOs;
     fn next(&mut self) -> Option<Self::Item> {
         let (arg, rest) = parser::next_arg(self.line, (vec![], vec![]), |&mut (ref mut arg, ref mut text), c, quoted| {
             text.push(c);
@@ -42,7 +42,7 @@ impl<'a> Iterator for GlobArgs<'a> {
             };
         });
         self.line = rest;
-        arg.map(|(pattern, text)| Arg {
+        arg.map(|(pattern, text)| ArgOs {
             pattern: OsString::from_wide(&pattern),
             text: OsString::from_wide(&text),
         })
