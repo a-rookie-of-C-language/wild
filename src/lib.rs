@@ -2,7 +2,7 @@
 //!
 //! Unix shells expand command-line arguments like `a*`, `file.???` and pass them expanded to applications.
 //! On Windows `cmd.exe` doesn't do that, so this crate emulates the expansion there.
-//! Instead of `std::env::args_os()` use `wild::args_os()`.
+//! Instead of `std::env::args()` use `wild::args()`.
 //!
 //! The glob syntax on Windows is limited to `*`, `?`, and `[a-z]`/`[!a-z]` ranges.
 //! Glob characters in quotes (`"*"`) are not expanded.
@@ -12,7 +12,9 @@
 //!
 //! ## Usage
 //!
-//! Use `wild::args_os()` instead of  `std::env::args_os()`.
+//! Use `wild::args()` instead of  `std::env::args()` (or `wild::args_os()` instead of  `std::env::args_os()`).
+//!
+//! If you use [Clap](https://crates.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
 
 #[cfg(any(test,windows))]
 extern crate glob;
@@ -24,10 +26,6 @@ mod parser;
 mod argsiter;
 #[cfg(windows)]
 pub use argsiter::*;
-
-/// That was a mistake
-#[cfg(windows)]
-pub use argsiter::ArgsOs as Args;
 
 #[cfg(any(test,windows))]
 mod globiter;
@@ -71,8 +69,10 @@ pub fn args_os() -> ArgsOs {
 /// On non-Windows platforms it returns `env::args()` as-is,
 /// assuming expansion has already been done by the shell.
 #[cfg(windows)]
-pub fn args() -> ArgsOs {
-    args_os()
+pub fn args() -> Args {
+    Args {
+        iter: args_os(),
+    }
 }
 
 /// Same as `args()`, but returns `OsString`

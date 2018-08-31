@@ -2,11 +2,16 @@ use globiter::*;
 use std::ffi::OsString;
 use glob;
 
-/// Windows replacement for `std::env::Args`
+/// Windows replacement for `std::env::ArgsOs`
 #[cfg_attr(test, allow(dead_code))]
 pub struct ArgsOs {
     pub(crate) args: Option<GlobArgs<'static>>,
     pub(crate) current_arg_globs: Option<glob::Paths>,
+}
+
+/// Windows replacement for `std::env::Args`
+pub struct Args {
+    pub(crate) iter: ArgsOs,
 }
 
 fn first_non_error<T,E,I>(iter: &mut I) -> Option<T> where I: Iterator<Item=Result<T,E>> {
@@ -16,6 +21,14 @@ fn first_non_error<T,E,I>(iter: &mut I) -> Option<T> where I: Iterator<Item=Resu
             None => return None,
             Some(Err(_)) => {},
         }
+    }
+}
+
+impl Iterator for Args {
+    type Item = String;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.iter.next().map(|s| s.to_string_lossy().to_string())
     }
 }
 
@@ -59,11 +72,13 @@ impl Iterator for ArgsOs {
 fn finds_cargo_toml() {
     let cmd = "foo.exe _not_?a?_[f]ilename_ \"_not_?a?_[p]attern_\" Cargo.tom?".chars().map(|c| c as u16).collect::<Vec<_>>();
     let args = GlobArgs::new(Box::leak(cmd.into_boxed_slice()));
-    let iter = ArgsOs {
-        args: Some(args),
-        current_arg_globs: None,
+    let iter = Args {
+        iter: ArgsOs {
+            args: Some(args),
+            current_arg_globs: None,
+        },
     };
-    let args: Vec<_> = iter.map(|c| c.to_string_lossy().to_string()).collect();
+    let args: Vec<_> = iter.collect();
     assert_eq!(4, args.len());
     assert_eq!("foo.exe", &args[0]);
     assert_eq!("_not_?a?_[f]ilename_", &args[1]);
