@@ -29,23 +29,28 @@ impl Iterator for ArgsOs {
             None => match self.args {
                 Some(ref mut args) => match args.next() {
                     // lossy: https://github.com/rust-lang-nursery/glob/issues/23
-                    Some(arg) => match glob::glob_with(&arg.pattern.to_string_lossy(), &glob_options) {
-                        Ok(mut glob_iter) => {
-                            let first_glob = first_non_error(&mut glob_iter);
-                            self.current_arg_globs = Some(glob_iter);
-                            match first_glob {
-                                Some(path) => Some(path.into_os_string()),
-                                None => {
-                                    // non-matching patterns are passed as regular strings
-                                    self.current_arg_globs = None;
-                                    Some(arg.text)
-                                },
+                    Some(arg) => if arg.contains_glob {
+                        match glob::glob_with(&arg.pattern.to_string_lossy(), &glob_options) {
+                            Ok(mut glob_iter) => {
+                                let first_glob = first_non_error(&mut glob_iter);
+                                self.current_arg_globs = Some(glob_iter);
+                                match first_glob {
+                                    Some(path) => Some(path.into_os_string()),
+                                    None => {
+                                        // non-matching patterns are passed as regular strings
+                                        self.current_arg_globs = None;
+                                        Some(arg.text)
+                                    },
+                                }
                             }
-                        },
-                        Err(_) => {
-                            // Invalid patterns are passed as regular strings
-                            Some(arg.text)
-                        },
+                            Err(_) => {
+                                // Invalid patterns are passed as regular strings
+                                Some(arg.text)
+                            },
+                        }
+                    } else {
+                        // valid, but non-wildcard args passed as is, in order to avoid normalizing slashes
+                        Some(arg.text)
                     },
                     None => None, // end of args
                 },
@@ -69,6 +74,23 @@ fn finds_cargo_toml() {
     assert_eq!("_not_?a?_[f]ilename_", &args[1]);
     assert_eq!("_not_?a?_[p]attern_", &args[2]);
     assert_eq!("Cargo.toml", &args[3]);
+}
+
+#[test]
+fn unquoted_slashes_unchanged() {
+    let cmd = r#"foo.exe //// .. ./ \\\\"#.chars().map(|c| c as u16).collect::<Vec<_>>();
+    let args = GlobArgs::new(Box::leak(cmd.into_boxed_slice()));
+    let iter = ArgsOs {
+        args: Some(args),
+        current_arg_globs: None,
+    };
+    let args: Vec<_> = iter.collect();
+    assert_eq!(5, args.len());
+    assert_eq!("foo.exe", &args[0]);
+    assert_eq!("////", &args[1]);
+    assert_eq!("..", &args[2]);
+    assert_eq!("./", &args[3]);
+    assert_eq!(r#"\\\\"#, &args[4]);
 }
 
 #[test]
