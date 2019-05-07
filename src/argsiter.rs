@@ -44,7 +44,7 @@ impl Iterator for ArgsOs {
                 Some(ref mut args) => match args.next() {
                     // lossy: https://github.com/rust-lang-nursery/glob/issues/23
                     Some(arg) => if arg.contains_glob {
-                        match glob::glob_with(&arg.pattern.to_string_lossy(), &glob_options) {
+                        match glob::glob_with(&arg.pattern.to_string_lossy(), glob_options) {
                             Ok(mut glob_iter) => {
                                 let first_glob = first_non_error(&mut glob_iter);
                                 self.current_arg_globs = Some(glob_iter);
