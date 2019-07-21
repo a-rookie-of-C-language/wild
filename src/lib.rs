@@ -16,19 +16,16 @@
 //!
 //! If you use [Clap](https://crates.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
 
-#[cfg(any(test,windows))]
-extern crate glob;
-
-#[cfg(any(test,windows))]
+#[cfg(any(test, windows))]
 mod parser;
 
-#[cfg(any(test,windows))]
+#[cfg(any(test, windows))]
+mod globiter;
+
+#[cfg(any(test, windows))]
 mod argsiter;
 #[cfg(windows)]
 pub use argsiter::*;
-
-#[cfg(any(test,windows))]
-mod globiter;
 
 /// Iterator of arguments. Equivalent to `std::env::Args`. See `args()` for details.
 ///
@@ -70,9 +67,7 @@ pub fn args_os() -> ArgsOs {
 /// assuming expansion has already been done by the shell.
 #[cfg(windows)]
 pub fn args() -> Args {
-    Args {
-        iter: args_os(),
-    }
+    Args { iter: args_os() }
 }
 
 /// Same as `args()`, but returns `OsString`

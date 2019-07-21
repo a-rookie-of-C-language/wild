@@ -1,5 +1,5 @@
+use crate::parser;
 use std::ffi::OsString;
-use parser;
 use std::fmt;
 
 pub(crate) struct ArgOs {
@@ -15,7 +15,7 @@ pub(crate) struct GlobArgs<'a> {
 }
 
 impl<'a> fmt::Debug for GlobArgs<'a> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         String::from_utf16_lossy(self.line).fmt(f)
     }
 }
@@ -70,4 +70,3 @@ impl<'a> GlobArgs<'a> {
         Self { line }
     }
 }
-

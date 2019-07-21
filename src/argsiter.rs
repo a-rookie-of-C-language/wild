@@ -1,6 +1,6 @@
-use globiter::*;
-use std::ffi::OsString;
+use crate::globiter::*;
 use glob;
+use std::ffi::OsString;
 use std::fmt;
 
 /// Windows replacement for `std::env::ArgsOs`
@@ -75,13 +75,13 @@ impl Iterator for ArgsOs {
 }
 
 impl fmt::Debug for Args {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.iter.fmt(f)
     }
 }
 
 impl fmt::Debug for ArgsOs {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.args.as_ref().map(|args| args.fmt(f))
             .unwrap_or_else(|| "".fmt(f))
     }

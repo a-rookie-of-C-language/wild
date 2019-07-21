@@ -9,7 +9,8 @@ license = "MIT"
 name = "wild"
 readme = "README.md"
 repository = "https://gitlab.com/kornelski/wild"
-version = "2.0.2"
+version = "2.0.3"
+edition = "2018"
 
 [badges]
 gitlab = { repository = "kornelski/wild" }
