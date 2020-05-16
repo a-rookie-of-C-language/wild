@@ -1,21 +1,21 @@
 [package]
 authors = ["Kornel <kornel@geekhood.net>"]
-categories = ["command-line-interface"]
+categories = ["command-line-interface", "os::windows-apis"]
 description = "Glob (wildcard) expanded command-line arguments on Windows"
 documentation = "https://docs.rs/wild"
 homepage = "https://crates.rs/crates/wild"
 keywords = ["wildcards", "glob", "windows", "shell", "CommandLineToArgvW"]
-license = "MIT"
+license = "Apache-2.0 OR MIT"
 name = "wild"
 readme = "README.md"
 repository = "https://gitlab.com/kornelski/wild"
 version = "2.0.3"
 edition = "2018"
+include = ["/src/*.rs", "/Cargo.toml", "/LICENSE", "/README.md"]
 
 [badges]
 gitlab = { repository = "kornelski/wild" }
 appveyor = { repository = "pornel/wild" }
-
 
 [target.'cfg(windows)'.dependencies]
 glob = "0.3"
