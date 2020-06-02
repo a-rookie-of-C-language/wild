@@ -25,7 +25,7 @@ mod globiter;
 #[cfg(any(test, windows))]
 mod argsiter;
 #[cfg(windows)]
-pub use argsiter::*;
+pub use crate::argsiter::*;
 
 /// Iterator of arguments. Equivalent to `std::env::Args`. See `args()` for details.
 ///
