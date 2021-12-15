@@ -1,3 +1,4 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
 //! Emulates glob (wildcard) argument expansion on Windows. No-op on other platforms.
 //!
 //! Unix shells expand command-line arguments like `a*`, `file.???` and pass them expanded to applications.

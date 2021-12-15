@@ -34,6 +34,7 @@ enum State {
 
 /// A single code unit, which may be UCS-2 or half-broken UTF-16. Not a character.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(docsrs, doc(cfg(feature = "parser")))]
 pub enum CharCode {
     /// This code unit was found inside quotes (it's just text)
     Quoted(u16),
