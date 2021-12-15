@@ -14,7 +14,7 @@
 //!
 //! Use `wild::args()` instead of  `std::env::args()` (or `wild::args_os()` instead of  `std::env::args_os()`).
 //!
-//! If you use [Clap](https://crates.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
+//! If you use [Clap](https://lib.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
 
 /// An optional, experimental low-level interface for parsing command-line strings from other sources. In most cases [`args`] and [`args_os`] are more appropriate.
 #[cfg(any(feature = "parser", test, windows))]
@@ -28,13 +28,14 @@ mod argsiter;
 #[cfg(windows)]
 pub use crate::argsiter::*;
 
-/// Iterator of arguments. Equivalent to `std::env::Args`. See `args()` for details.
+/// Iterator of arguments. Equivalent to `std::env::Args`. See [`args`] for details.
 ///
 /// On unix it's an alias for `std::env::Args`.
 /// On Windows it's a custom iterator that implements glog expansion.
 #[cfg(not(windows))]
 pub type Args = std::env::Args;
 
+/// Same as [`Args`], but keeps invalid Unicode intact.
 #[cfg(not(windows))]
 pub type ArgsOs = std::env::ArgsOs;
 
@@ -74,7 +75,7 @@ pub fn args() -> Args {
     Args { iter: args_os() }
 }
 
-/// Same as `args()`, but returns `OsString`
+/// Same as [`args`], but returns `OsString`
 #[cfg(windows)]
 #[must_use]
 pub fn args_os() -> ArgsOs {
