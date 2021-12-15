@@ -1,5 +1,4 @@
-use crate::globiter::*;
-use glob;
+use crate::globiter::GlobArgs;
 use std::ffi::OsString;
 use std::fmt;
 

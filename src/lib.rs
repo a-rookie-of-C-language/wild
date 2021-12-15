@@ -47,11 +47,13 @@ pub type ArgsOs = std::env::ArgsOs;
 /// the file system as it parses. This allows reading potentially huge lists of
 /// filenames, but it's not an atomic snapshot (use `.collect()` if you need that).
 #[cfg(not(windows))]
+#[must_use]
 pub fn args() -> Args {
     std::env::args()
 }
 
 #[cfg(not(windows))]
+#[must_use]
 pub fn args_os() -> ArgsOs {
     std::env::args_os()
 }
@@ -66,12 +68,14 @@ pub fn args_os() -> ArgsOs {
 /// On non-Windows platforms it returns `env::args()` as-is,
 /// assuming expansion has already been done by the shell.
 #[cfg(windows)]
+#[must_use]
 pub fn args() -> Args {
     Args { iter: args_os() }
 }
 
 /// Same as `args()`, but returns `OsString`
 #[cfg(windows)]
+#[must_use]
 pub fn args_os() -> ArgsOs {
     ArgsOs {
         args: globs(),
@@ -102,7 +106,7 @@ fn raw_command_line() -> Option<&'static [u16]> {
             return None;
         }
         let mut len = 0;
-        while *line_ptr.offset(len as isize) != 0 {
+        while *line_ptr.add(len) != 0 {
             len += 1;
         }
         Some(std::slice::from_raw_parts(line_ptr, len))
