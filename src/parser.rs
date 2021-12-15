@@ -44,94 +44,94 @@ enum State {
 
 impl<'argsline> CommandLineWParser<'argsline> {
     pub fn next<AddC, ArgVec>(&mut self, mut arg: ArgVec, push: AddC) -> Option<ArgVec>
-where
-    AddC: Fn(&mut ArgVec, u16, bool),
-{
-    use self::State::*;
-    let mut state = BetweenArgs;
-    for (i, &cu) in self.line.iter().enumerate() {
-        state = match state {
-            BetweenArgs => match cu {
-                c if c == u16::from(b' ') => BetweenArgs,
-                c if c == u16::from(b'"') => InArg(true),
-                c if c == u16::from(b'\\') => Backslashes(1, false),
-                c => {
-                    push(&mut arg, c, false);
-                    InArg(false)
+    where
+        AddC: Fn(&mut ArgVec, u16, bool),
+    {
+        use self::State::*;
+        let mut state = BetweenArgs;
+        for (i, &cu) in self.line.iter().enumerate() {
+            state = match state {
+                BetweenArgs => match cu {
+                    c if c == u16::from(b' ') => BetweenArgs,
+                    c if c == u16::from(b'"') => InArg(true),
+                    c if c == u16::from(b'\\') => Backslashes(1, false),
+                    c => {
+                        push(&mut arg, c, false);
+                        InArg(false)
+                    },
                 },
-            },
-            InArg(quoted) => match cu {
-                c if c == u16::from(b'\\') => Backslashes(1, quoted),
-                c if quoted && c == u16::from(b'"') => OnQuote,
-                c if !quoted && c == u16::from(b'"') => InArg(true),
-                c if !quoted && c == u16::from(b' ') => {
-                    self.line = &self.line[i+1..];
-                    return Some(arg);
-                },
-                c => {
-                    push(&mut arg, c, quoted);
-                    InArg(quoted)
-                },
-            },
-            OnQuote => match cu {
-                c if c == u16::from(b'"') => {
-                    // In quoted arg "" means literal quote and the end of the quoted string (but not arg)
-                    push(&mut arg, u16::from(b'"'), true);
-                    InArg(false)
-                },
-                c if c == u16::from(b' ') => {
-                    self.line = &self.line[i+1..];
-                    return Some(arg);
-                },
-                c => {
-                    push(&mut arg, c, false);
-                    InArg(false)
-                },
-            },
-            Backslashes(count, quoted) => match cu {
-                c if c == u16::from(b'\\') => Backslashes(count + 1, quoted),
-                c if c == u16::from(b'"') => {
-                    // backslashes followed by a quotation mark are treated as pairs of protected backslashes
-                    for _ in 0..count/2 {
-                        push(&mut arg, u16::from(b'\\'), quoted);
-                    }
-
-                    if count & 1 != 0 {
-                        // An odd number of backslashes is treated as followed by a protected quotation mark.
-                        push(&mut arg, u16::from(b'"'), quoted);
-                        InArg(quoted)
-                    } else if quoted {
-                        // An even number of backslashes is treated as followed by a word terminator.
+                InArg(quoted) => match cu {
+                    c if c == u16::from(b'\\') => Backslashes(1, quoted),
+                    c if quoted && c == u16::from(b'"') => OnQuote,
+                    c if !quoted && c == u16::from(b'"') => InArg(true),
+                    c if !quoted && c == u16::from(b' ') => {
                         self.line = &self.line[i+1..];
                         return Some(arg);
-                    } else {
+                    },
+                    c => {
+                        push(&mut arg, c, quoted);
                         InArg(quoted)
-                    }
+                    },
                 },
-                c => {
-                    // A string of backslashes not followed by a quotation mark has no special meaning.
-                    for _ in 0..count {
-                        push(&mut arg, u16::from(b'\\'), quoted);
-                    }
-                    push(&mut arg, c, quoted);
-                    InArg(quoted)
+                OnQuote => match cu {
+                    c if c == u16::from(b'"') => {
+                        // In quoted arg "" means literal quote and the end of the quoted string (but not arg)
+                        push(&mut arg, u16::from(b'"'), true);
+                        InArg(false)
+                    },
+                    c if c == u16::from(b' ') => {
+                        self.line = &self.line[i+1..];
+                        return Some(arg);
+                    },
+                    c => {
+                        push(&mut arg, c, false);
+                        InArg(false)
+                    },
                 },
-            },
-        }
-    }
-    let arg = match state {
-        BetweenArgs => None,
-        OnQuote | InArg(..) => Some(arg),
-        Backslashes(count, quoted) => {
-            // A string of backslashes not followed by a quotation mark has no special meaning.
-            for _ in 0..count {
-                push(&mut arg, u16::from(b'\\'), quoted);
-            }
+                Backslashes(count, quoted) => match cu {
+                    c if c == u16::from(b'\\') => Backslashes(count + 1, quoted),
+                    c if c == u16::from(b'"') => {
+                        // backslashes followed by a quotation mark are treated as pairs of protected backslashes
+                        for _ in 0..count/2 {
+                            push(&mut arg, u16::from(b'\\'), quoted);
+                        }
 
-            Some(arg)
-        },
-    };
-    self.line = &self.line[..0];
-    arg
-}
+                        if count & 1 != 0 {
+                            // An odd number of backslashes is treated as followed by a protected quotation mark.
+                            push(&mut arg, u16::from(b'"'), quoted);
+                            InArg(quoted)
+                        } else if quoted {
+                            // An even number of backslashes is treated as followed by a word terminator.
+                            self.line = &self.line[i+1..];
+                            return Some(arg);
+                        } else {
+                            InArg(quoted)
+                        }
+                    },
+                    c => {
+                        // A string of backslashes not followed by a quotation mark has no special meaning.
+                        for _ in 0..count {
+                            push(&mut arg, u16::from(b'\\'), quoted);
+                        }
+                        push(&mut arg, c, quoted);
+                        InArg(quoted)
+                    },
+                },
+            }
+        }
+        let arg = match state {
+            BetweenArgs => None,
+            OnQuote | InArg(..) => Some(arg),
+            Backslashes(count, quoted) => {
+                // A string of backslashes not followed by a quotation mark has no special meaning.
+                for _ in 0..count {
+                    push(&mut arg, u16::from(b'\\'), quoted);
+                }
+
+                Some(arg)
+            },
+        };
+        self.line = &self.line[..0];
+        arg
+    }
 }
