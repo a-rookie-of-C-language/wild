@@ -1,6 +1,8 @@
 use std::fmt;
 
+/// An experimental, low-level access to each individual character of raw arguments.
 #[must_use]
+#[cfg_attr(docsrs, doc(cfg(feature = "parser")))]
 pub struct CommandLineWParser<'argsline> {
     line: &'argsline [u16],
 }
@@ -30,22 +32,28 @@ enum State {
     Backslashes(usize, bool),
 }
 
+/// A single code unit, which may be UCS-2 or half-broken UTF-16. Not a character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharCode {
+    /// This code unit was found inside quotes (it's just text)
+    Quoted(u16),
+    /// This code unit was found outside quotes (you could interpret it as a glob)
+    Unquoted(u16),
+}
+
 /// Given UCS2/potentially-broken-UTF-16 string parses one argument, following
 /// the absolutely bizarre quoting rules of `CommandLineToArgvW`, and returns
-/// parsed argument as well as a slice of the remaining arguments.
+/// a bool indicating whether there's anything moe left.
 ///
-/// Calling this repeatedly until rest is empty will parse all arguments.
+/// Calling this repeatedly until it returns false will parse all arguments.
 ///
-/// `arg` is an empty pre-allocated argument to be returned, and the callback adds a new code unit to it.
-/// The last callback argument is whether the unit was quoted or not.
+/// The callback is expected to accumulate code units itself.
 ///
 /// This parses u16 code units, rather than code points.
 /// This allows supporting unpaired surrogates and ensures they won't "eat" any control characters.
-
 impl<'argsline> CommandLineWParser<'argsline> {
-    pub fn next<AddC, ArgVec>(&mut self, mut arg: ArgVec, push: AddC) -> Option<ArgVec>
-    where
-        AddC: Fn(&mut ArgVec, u16, bool),
+    pub fn accumulate_next<CharacterAccumulator>(&mut self, mut push: CharacterAccumulator) -> bool
+        where CharacterAccumulator: FnMut(CharCode)
     {
         use self::State::*;
         let mut state = BetweenArgs;
@@ -56,7 +64,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     c if c == u16::from(b'"') => InArg(true),
                     c if c == u16::from(b'\\') => Backslashes(1, false),
                     c => {
-                        push(&mut arg, c, false);
+                        push(CharCode::Unquoted(c));
                         InArg(false)
                     },
                 },
@@ -66,25 +74,25 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     c if !quoted && c == u16::from(b'"') => InArg(true),
                     c if !quoted && c == u16::from(b' ') => {
                         self.line = &self.line[i+1..];
-                        return Some(arg);
+                        return true;
                     },
                     c => {
-                        push(&mut arg, c, quoted);
+                        push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
                         InArg(quoted)
                     },
                 },
                 OnQuote => match cu {
                     c if c == u16::from(b'"') => {
                         // In quoted arg "" means literal quote and the end of the quoted string (but not arg)
-                        push(&mut arg, u16::from(b'"'), true);
+                        push(CharCode::Quoted(u16::from(b'"')));
                         InArg(false)
                     },
                     c if c == u16::from(b' ') => {
                         self.line = &self.line[i+1..];
-                        return Some(arg);
+                        return true;
                     },
                     c => {
-                        push(&mut arg, c, false);
+                        push(CharCode::Unquoted(c));
                         InArg(false)
                     },
                 },
@@ -92,43 +100,46 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     c if c == u16::from(b'\\') => Backslashes(count + 1, quoted),
                     c if c == u16::from(b'"') => {
                         // backslashes followed by a quotation mark are treated as pairs of protected backslashes
+                        let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
                         for _ in 0..count/2 {
-                            push(&mut arg, u16::from(b'\\'), quoted);
+                            push(b);
                         }
 
                         if count & 1 != 0 {
                             // An odd number of backslashes is treated as followed by a protected quotation mark.
-                            push(&mut arg, u16::from(b'"'), quoted);
+                            let c = u16::from(b'"');
+                            push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
                             InArg(quoted)
                         } else if quoted {
                             // An even number of backslashes is treated as followed by a word terminator.
                             self.line = &self.line[i+1..];
-                            return Some(arg);
+                            return true;
                         } else {
                             InArg(quoted)
                         }
                     },
                     c => {
                         // A string of backslashes not followed by a quotation mark has no special meaning.
+                        let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
                         for _ in 0..count {
-                            push(&mut arg, u16::from(b'\\'), quoted);
+                            push(b);
                         }
-                        push(&mut arg, c, quoted);
+                        push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
                         InArg(quoted)
                     },
                 },
             }
         }
         let arg = match state {
-            BetweenArgs => None,
-            OnQuote | InArg(..) => Some(arg),
+            BetweenArgs => false,
+            OnQuote | InArg(..) => true,
             Backslashes(count, quoted) => {
                 // A string of backslashes not followed by a quotation mark has no special meaning.
+                let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
                 for _ in 0..count {
-                    push(&mut arg, u16::from(b'\\'), quoted);
+                    push(b);
                 }
-
-                Some(arg)
+                true
             },
         };
         self.line = &self.line[..0];

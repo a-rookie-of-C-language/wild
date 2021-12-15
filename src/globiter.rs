@@ -1,4 +1,5 @@
 use crate::parser::CommandLineWParser;
+use crate::parser::CharCode;
 use std::ffi::OsString;
 use std::fmt;
 
@@ -37,37 +38,53 @@ impl LossyOsStringExt for OsString {}
 impl<'a> Iterator for GlobArgs<'a> {
     type Item = ArgOs;
     fn next(&mut self) -> Option<Self::Item> {
-        let state = (vec![], vec![], false);
-        let state = self.parser.next(state, |&mut (ref mut arg, ref mut text, ref mut contains_glob), c, quoted| {
+        let mut pattern = vec![];
+        let mut text = vec![];
+        let mut contains_glob = false;
+        let has_arg = self.parser.accumulate_next(|c| {
+            let (quoted, c) = match c {
+                CharCode::Quoted(c) => (true, c),
+                CharCode::Unquoted(c) => (false, c),
+            };
             text.push(c);
-            match c as u8 {
-                b'?' | b'*' | b'[' | b']' if c < 256 => {
+            const Q: u16 = b'?' as u16;
+            const A: u16 = b'*' as u16;
+            const L: u16 = b'[' as u16;
+            const R: u16 = b']' as u16;
+            match c {
+                Q | A | L | R => {
                     if quoted {
-                        arg.push(u16::from(b'['));
-                        arg.push(c);
-                        arg.push(u16::from(b']'));
+                        pattern.extend([
+                            u16::from(b'['),
+                            c,
+                            u16::from(b']'),
+                        ].iter().copied());
                     } else {
-                        arg.push(c);
-                        *contains_glob = true;
+                        pattern.push(c);
+                        contains_glob = true;
                     }
                 },
-                _ => arg.push(c),
+                _ => pattern.push(c),
             };
         });
-        state.map(|(pattern, text, contains_glob)| ArgOs {
-            pattern: OsString::from_wide(&pattern),
-            text: OsString::from_wide(&text),
-            contains_glob,
-        })
+        if has_arg {
+            Some(ArgOs {
+                pattern: OsString::from_wide(&pattern),
+                text: OsString::from_wide(&text),
+                contains_glob,
+            })
+        } else {
+            None
+        }
     }
 }
 
-impl<'a> GlobArgs<'a> {
+impl<'argsline> GlobArgs<'argsline> {
     /// UTF-16/UCS2 string from `GetCommandLineW`
     #[allow(dead_code)]
-    pub(crate) fn new(line: &'a [u16]) -> Self {
+    pub(crate) fn new(command_line_args_ucs2: &'argsline [u16]) -> Self {
         Self {
-            parser: CommandLineWParser::new(line),
+            parser: CommandLineWParser::new(command_line_args_ucs2),
         }
     }
 }
