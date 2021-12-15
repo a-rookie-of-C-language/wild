@@ -1,3 +1,27 @@
+use std::fmt;
+
+#[must_use]
+pub struct CommandLineWParser<'argsline> {
+    line: &'argsline [u16],
+}
+
+impl<'argsline> CommandLineWParser<'argsline> {
+    #[inline]
+    #[must_use]
+    pub fn new(command_line_args_ucs2: &'argsline [u16]) -> Self {
+        Self {
+            line: command_line_args_ucs2,
+        }
+    }
+}
+
+impl<'a> fmt::Debug for CommandLineWParser<'a> {
+    #[cold]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        String::from_utf16_lossy(self.line).fmt(f)
+    }
+}
+
 #[derive(Debug)]
 enum State {
     BetweenArgs,
@@ -17,13 +41,15 @@ enum State {
 ///
 /// This parses u16 code units, rather than code points.
 /// This allows supporting unpaired surrogates and ensures they won't "eat" any control characters.
-pub fn next_arg<AddC, ArgVec>(line: &[u16], mut arg: ArgVec, push: AddC) -> (Option<ArgVec>, &[u16])
+
+impl<'argsline> CommandLineWParser<'argsline> {
+    pub fn next<AddC, ArgVec>(&mut self, mut arg: ArgVec, push: AddC) -> Option<ArgVec>
 where
     AddC: Fn(&mut ArgVec, u16, bool),
 {
     use self::State::*;
     let mut state = BetweenArgs;
-    for (i, &cu) in line.iter().enumerate() {
+    for (i, &cu) in self.line.iter().enumerate() {
         state = match state {
             BetweenArgs => match cu {
                 c if c == u16::from(b' ') => BetweenArgs,
@@ -39,7 +65,8 @@ where
                 c if quoted && c == u16::from(b'"') => OnQuote,
                 c if !quoted && c == u16::from(b'"') => InArg(true),
                 c if !quoted && c == u16::from(b' ') => {
-                    return (Some(arg), &line[i+1..]);
+                    self.line = &self.line[i+1..];
+                    return Some(arg);
                 },
                 c => {
                     push(&mut arg, c, quoted);
@@ -53,7 +80,8 @@ where
                     InArg(false)
                 },
                 c if c == u16::from(b' ') => {
-                    return (Some(arg), &line[i+1..]);
+                    self.line = &self.line[i+1..];
+                    return Some(arg);
                 },
                 c => {
                     push(&mut arg, c, false);
@@ -74,7 +102,8 @@ where
                         InArg(quoted)
                     } else if quoted {
                         // An even number of backslashes is treated as followed by a word terminator.
-                        return (Some(arg), &line[i+1..]);
+                        self.line = &self.line[i+1..];
+                        return Some(arg);
                     } else {
                         InArg(quoted)
                     }
@@ -102,5 +131,7 @@ where
             Some(arg)
         },
     };
-    (arg, &line[..0])
+    self.line = &self.line[..0];
+    arg
+}
 }

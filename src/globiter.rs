@@ -1,4 +1,4 @@
-use crate::parser;
+use crate::parser::CommandLineWParser;
 use std::ffi::OsString;
 use std::fmt;
 
@@ -10,13 +10,13 @@ pub(crate) struct ArgOs {
 
 /// Iterator retuning glob-escaped arguments. Call `args()` to obtain it.
 #[must_use]
-pub(crate) struct GlobArgs<'a> {
-    line: &'a [u16],
+pub(crate) struct GlobArgs<'argsline> {
+    parser: CommandLineWParser<'argsline>,
 }
 
 impl<'a> fmt::Debug for GlobArgs<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        String::from_utf16_lossy(self.line).fmt(f)
+        self.parser.fmt(f)
     }
 }
 
@@ -38,7 +38,7 @@ impl<'a> Iterator for GlobArgs<'a> {
     type Item = ArgOs;
     fn next(&mut self) -> Option<Self::Item> {
         let state = (vec![], vec![], false);
-        let (state, rest) = parser::next_arg(self.line, state, |&mut (ref mut arg, ref mut text, ref mut contains_glob), c, quoted| {
+        let state = self.parser.next(state, |&mut (ref mut arg, ref mut text, ref mut contains_glob), c, quoted| {
             text.push(c);
             match c as u8 {
                 b'?' | b'*' | b'[' | b']' if c < 256 => {
@@ -54,7 +54,6 @@ impl<'a> Iterator for GlobArgs<'a> {
                 _ => arg.push(c),
             };
         });
-        self.line = rest;
         state.map(|(pattern, text, contains_glob)| ArgOs {
             pattern: OsString::from_wide(&pattern),
             text: OsString::from_wide(&text),
@@ -67,6 +66,8 @@ impl<'a> GlobArgs<'a> {
     /// UTF-16/UCS2 string from `GetCommandLineW`
     #[allow(dead_code)]
     pub(crate) fn new(line: &'a [u16]) -> Self {
-        Self { line }
+        Self {
+            parser: CommandLineWParser::new(line),
+        }
     }
 }
