@@ -18,7 +18,7 @@
 //! If you use [Clap](https://lib.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
 
 /// An optional, experimental low-level interface for parsing command-line strings from other sources. In most cases [`args`] and [`args_os`] are more appropriate.
-#[cfg(any(feature = "parser", test, windows))]
+#[cfg(any(test, windows))]
 pub mod parser;
 
 #[cfg(any(test, windows))]

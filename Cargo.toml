@@ -9,16 +9,14 @@ license = "Apache-2.0 OR MIT"
 name = "wild"
 readme = "README.md"
 repository = "https://gitlab.com/kornelski/wild"
-version = "2.1.0-alpha.2"
+version = "2.1.0"
 edition = "2018"
 include = ["/src/*.rs", "/Cargo.toml", "/LICENSE", "/README.md"]
-
-[features]
-parser = []
 
 [badges]
 gitlab = { repository = "kornelski/wild" }
 appveyor = { repository = "pornel/wild" }
+maintenance = { status = "passively-maintained" }
 
 [target.'cfg(windows)'.dependencies]
 glob = "0.3"
