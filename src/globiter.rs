@@ -42,9 +42,10 @@ impl<'a> Iterator for GlobArgs<'a> {
         let mut pattern = vec![];
         let mut text = vec![];
         let mut contains_glob = false;
+        let everything_as_unquoted = cfg!(feature = "glob-quoted-on-windows");
         let has_arg = self.parser.accumulate_next(|c| {
             let (quoted, c) = match c {
-                CharCode::Quoted(c) => (true, c),
+                CharCode::Quoted(c) => (!everything_as_unquoted, c),
                 CharCode::Unquoted(c) => (false, c),
             };
             text.push(c);

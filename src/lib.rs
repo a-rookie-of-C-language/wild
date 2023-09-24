@@ -150,11 +150,8 @@ fn test_parse_1() {
     assert_eq!(r#"?"#, parsed("?"));
     assert_eq!(r#"quoted"#, parsed("\"quoted\""));
     assert_eq!(r#"quoted"#, unquoted("\"quoted\""));
-    assert_eq!(r#"[*]"#, parsed("\"*\""));
     assert_eq!(r#"*"#, unquoted("\"*\""));
-    assert_eq!(r#"[?]"#, parsed("\"?\""));
     assert_eq!(r#"?"#, unquoted("\"?\""));
-    assert_eq!(r#"[]]"#, parsed("\"]\""));
     assert_eq!(r#"]"#, unquoted("\"]\""));
     assert_eq!(r#"quo"ted"#, parsed(r#"  "quo\"ted"  "#)); // backslash can escape quotes
     assert_eq!(r#"quo"ted?  "#, parsed(r#"  "quo""ted?"  "#)); // and quote can escape quotes
@@ -169,7 +166,6 @@ fn test_parse_1() {
     assert_eq!(r#"\\server\share\path with spaces"#, parsed(r#""\\server\share\path with spaces""#)); // lone double backslash is not special
     assert_eq!("aba", parsed(r#""a"b"a""#)); // quotes can go in and out
     assert_eq!("abac", parsed(r#""a"b"a"c"#)); // quotes can go in and out
-    assert_eq!("c*a[*]b*a[*]c*", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
     assert_eq!(r#"\\"#, parsed(r#"\\\\""#));
     assert_eq!(r#"?\\?"#, parsed(r#"?\\\\"?"#)); // unpaired quote is interpreted like an end quote
     assert_eq!(r#"\""#, parsed(r#"\\\""#));
@@ -177,7 +173,6 @@ fn test_parse_1() {
     assert_eq!("    ", parsed(r#""    "#)); // unterminated quotes are OK
     assert_eq!("", parsed(r#""""#));
     assert_eq!(r#"[a-c][d-z]"#, parsed(r#"[a-c]""[d-z]"#));
-    assert_eq!(r#"[[]a-c[]]"[d-z]"#, parsed(r#""[a-c]""[d-z]""#));
     assert_eq!("", parsed(r#"""#));
     assert_eq!("x", parsed(r#"x""#));
     assert_eq!(r#"\"#, parsed(r"\"));
@@ -187,6 +182,26 @@ fn test_parse_1() {
     assert_eq!(r#"\\a"#, parsed(r#"\\\\"a"#));
     assert_eq!(r#"\\a"#, parsed(r#"\\\\"a""#));
     assert_eq!(r#"¥¥"#, parsed(r#"¥¥""#)); // in Unicode this isn't backslash
+}
+
+#[test]
+#[cfg(not(feature = "glob-quoted-on-windows"))]
+fn test_unquoted() {
+    assert_eq!(r#"[*]"#, parsed("\"*\""));
+    assert_eq!(r#"[?]"#, parsed("\"?\""));
+    assert_eq!(r#"[]]"#, parsed("\"]\""));
+    assert_eq!("c*a[*]b*a[*]c*", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
+    assert_eq!(r#"[[]a-c[]]"[d-z]"#, parsed(r#""[a-c]""[d-z]""#));
+}
+
+#[test]
+#[cfg(feature = "glob-quoted-on-windows")]
+fn test_unquoted() {
+    assert_eq!(r#"*"#, parsed("\"*\""));
+    assert_eq!(r#"?"#, parsed("\"?\""));
+    assert_eq!(r#"]"#, parsed("\"]\""));
+    assert_eq!("c*a*b*a*c*", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
+    assert_eq!(r#"[a-c]"[d-z]"#, parsed(r#""[a-c]""[d-z]""#));
 }
 
 #[test]
