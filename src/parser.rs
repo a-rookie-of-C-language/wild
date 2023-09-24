@@ -3,7 +3,7 @@ use std::fmt;
 /// An experimental, low-level access to each individual character of raw arguments.
 #[must_use]
 pub struct CommandLineWParser<'argsline> {
-    line: &'argsline [u16],
+    line: std::slice::Iter<'argsline, u16>,
 }
 
 impl<'argsline> CommandLineWParser<'argsline> {
@@ -11,7 +11,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
     #[must_use]
     pub fn new(command_line_args_ucs2: &'argsline [u16]) -> Self {
         Self {
-            line: command_line_args_ucs2,
+            line: command_line_args_ucs2.iter(),
         }
     }
 }
@@ -19,7 +19,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
 impl<'a> fmt::Debug for CommandLineWParser<'a> {
     #[cold]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        String::from_utf16_lossy(self.line).fmt(f)
+        String::from_utf16_lossy(self.line.as_slice()).fmt(f)
     }
 }
 
@@ -42,7 +42,7 @@ pub enum CharCode {
 
 /// Given UCS2/potentially-broken-UTF-16 string parses one argument, following
 /// the absolutely bizarre quoting rules of `CommandLineToArgvW`, and returns
-/// a bool indicating whether there's anything moe left.
+/// a bool indicating whether there's anything more left.
 ///
 /// Calling this repeatedly until it returns false will parse all arguments.
 ///
@@ -56,7 +56,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
     {
         use self::State::*;
         let mut state = BetweenArgs;
-        for (i, &cu) in self.line.iter().enumerate() {
+        for &cu in &mut self.line {
             state = match state {
                 BetweenArgs => match cu {
                     c if c == u16::from(b' ') => BetweenArgs,
@@ -72,7 +72,6 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     c if quoted && c == u16::from(b'"') => OnQuote,
                     c if !quoted && c == u16::from(b'"') => InArg(true),
                     c if !quoted && c == u16::from(b' ') => {
-                        self.line = &self.line[i+1..];
                         return true;
                     },
                     c => {
@@ -87,7 +86,6 @@ impl<'argsline> CommandLineWParser<'argsline> {
                         InArg(false)
                     },
                     c if c == u16::from(b' ') => {
-                        self.line = &self.line[i+1..];
                         return true;
                     },
                     c => {
@@ -111,7 +109,6 @@ impl<'argsline> CommandLineWParser<'argsline> {
                             InArg(quoted)
                         } else if quoted {
                             // An even number of backslashes is treated as followed by a word terminator.
-                            self.line = &self.line[i+1..];
                             return true;
                         } else {
                             InArg(quoted)
@@ -129,7 +126,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
                 },
             }
         }
-        let arg = match state {
+        match state {
             BetweenArgs => false,
             OnQuote | InArg(..) => true,
             Backslashes(count, quoted) => {
@@ -140,8 +137,6 @@ impl<'argsline> CommandLineWParser<'argsline> {
                 }
                 true
             },
-        };
-        self.line = &self.line[..0];
-        arg
+        }
     }
 }

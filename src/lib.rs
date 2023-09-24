@@ -120,7 +120,7 @@ fn raw_command_line() -> Option<&'static [u16]> {
 fn parsed(s: &str) -> String {
     let t: Vec<_> = s.encode_utf16().collect();
     let args: Vec<_> = globiter::GlobArgs::new(&t)
-        .map(|s| s.pattern.to_string_lossy().to_string())
+        .map(|s| s.pattern.map(|p| format!("<glob {p}>")).unwrap_or(s.text.to_string_lossy().into_owned()))
         .collect();
     args.join(";")
 }
@@ -146,17 +146,17 @@ fn test_parse_1() {
     assert_eq!(r#"漢字"#, parsed("\"漢字\""));
     assert_eq!(r#"漢\字"#, parsed("\"漢\\字\""));
     assert_eq!(r#"unquoted"#, parsed("unquoted"));
-    assert_eq!(r#"*"#, parsed("*"));
-    assert_eq!(r#"?"#, parsed("?"));
+    assert_eq!(r#"<glob *>"#, parsed("*"));
+    assert_eq!(r#"<glob ?>"#, parsed("?"));
     assert_eq!(r#"quoted"#, parsed("\"quoted\""));
     assert_eq!(r#"quoted"#, unquoted("\"quoted\""));
     assert_eq!(r#"*"#, unquoted("\"*\""));
     assert_eq!(r#"?"#, unquoted("\"?\""));
     assert_eq!(r#"]"#, unquoted("\"]\""));
     assert_eq!(r#"quo"ted"#, parsed(r#"  "quo\"ted"  "#)); // backslash can escape quotes
-    assert_eq!(r#"quo"ted?  "#, parsed(r#"  "quo""ted?"  "#)); // and quote can escape quotes
+    assert_eq!(r#"<glob quo"ted?  >"#, parsed(r#"  "quo""ted?"  "#)); // and quote can escape quotes
     assert_eq!(r#"unquo"ted"#, parsed(r#"  unquo\"ted  "#)); // backslash can escape quotes, even outside quotes
-    assert_eq!(r#"unquoted?"#, parsed(r#"  unquo""ted?  "#)); // quote escaping does not work outside quotes
+    assert_eq!(r#"<glob unquoted?>"#, parsed(r#"  unquo""ted?  "#)); // quote escaping does not work outside quotes
     assert_eq!(r#"""#, parsed(r#""""""#)); // quote escapes quote in quoted string
     assert_eq!(r#"""#, parsed(r#"""""""#));
     assert_eq!(r#""""#, parsed(r#""""""""#));
@@ -167,12 +167,12 @@ fn test_parse_1() {
     assert_eq!("aba", parsed(r#""a"b"a""#)); // quotes can go in and out
     assert_eq!("abac", parsed(r#""a"b"a"c"#)); // quotes can go in and out
     assert_eq!(r#"\\"#, parsed(r#"\\\\""#));
-    assert_eq!(r#"?\\?"#, parsed(r#"?\\\\"?"#)); // unpaired quote is interpreted like an end quote
+    assert_eq!(r#"<glob ?\\?>"#, parsed(r#"?\\\\"?"#)); // unpaired quote is interpreted like an end quote
     assert_eq!(r#"\""#, parsed(r#"\\\""#));
-    assert_eq!(r#"\"[a-z]"#, parsed(r#"\\\"[a-z]"#));
+    assert_eq!(r#"<glob \"[a-z]>"#, parsed(r#"\\\"[a-z]"#));
     assert_eq!("    ", parsed(r#""    "#)); // unterminated quotes are OK
     assert_eq!("", parsed(r#""""#));
-    assert_eq!(r#"[a-c][d-z]"#, parsed(r#"[a-c]""[d-z]"#));
+    assert_eq!(r#"<glob [a-c][d-z]>"#, parsed(r#"[a-c]""[d-z]"#));
     assert_eq!("", parsed(r#"""#));
     assert_eq!("x", parsed(r#"x""#));
     assert_eq!(r#"\"#, parsed(r"\"));
@@ -187,21 +187,21 @@ fn test_parse_1() {
 #[test]
 #[cfg(not(feature = "glob-quoted-on-windows"))]
 fn test_unquoted() {
-    assert_eq!(r#"[*]"#, parsed("\"*\""));
-    assert_eq!(r#"[?]"#, parsed("\"?\""));
-    assert_eq!(r#"[]]"#, parsed("\"]\""));
-    assert_eq!("c*a[*]b*a[*]c*", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
-    assert_eq!(r#"[[]a-c[]]"[d-z]"#, parsed(r#""[a-c]""[d-z]""#));
+    assert_eq!(r#"*"#, parsed("\"*\""));
+    assert_eq!(r#"?"#, parsed("\"?\""));
+    assert_eq!(r#"]"#, parsed("\"]\""));
+    assert_eq!("<glob c*a[*]b*a[*]c*>", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
+    assert_eq!(r#"<glob [[]a-c[]]"[d-z]>"#, parsed(r#""[a-c]""[d-z]""#));
 }
 
 #[test]
 #[cfg(feature = "glob-quoted-on-windows")]
 fn test_unquoted() {
-    assert_eq!(r#"*"#, parsed("\"*\""));
-    assert_eq!(r#"?"#, parsed("\"?\""));
-    assert_eq!(r#"]"#, parsed("\"]\""));
-    assert_eq!("c*a*b*a*c*", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
-    assert_eq!(r#"[a-c]"[d-z]"#, parsed(r#""[a-c]""[d-z]""#));
+    assert_eq!(r#"<glob *>"#, parsed("\"*\""));
+    assert_eq!(r#"<glob ?>"#, parsed("\"?\""));
+    assert_eq!(r#"<glob ]>"#, parsed("\"]\""));
+    assert_eq!("<glob c*a*b*a*c*>", parsed(r#"c*"a*"b*"a*"c*"#)); // quotes can go in and out
+    assert_eq!(r#"<glob [a-c]"[d-z]>"#, parsed(r#""[a-c]""[d-z]""#));
 }
 
 #[test]

@@ -4,9 +4,11 @@ use std::ffi::OsString;
 use std::fmt;
 
 pub(crate) struct ArgOs {
-    pub pattern: OsString,
+    /// `Some` if contains a glob
+    ///
+    /// Pattern is a string, because https://github.com/rust-lang-nursery/glob/issues/23
+    pub pattern: Option<String>,
     pub text: OsString,
-    pub contains_glob: bool,
 }
 
 /// Iterator retuning glob-escaped arguments. Call `args()` to obtain it.
@@ -60,7 +62,7 @@ impl<'a> Iterator for GlobArgs<'a> {
                             u16::from(b'['),
                             c,
                             u16::from(b']'),
-                        ].iter().copied());
+                        ]);
                     } else {
                         pattern.push(c);
                         contains_glob = true;
@@ -71,9 +73,12 @@ impl<'a> Iterator for GlobArgs<'a> {
         });
         if has_arg {
             Some(ArgOs {
-                pattern: OsString::from_wide(&pattern),
+                pattern: contains_glob.then(|| {
+                    char::decode_utf16(pattern)
+                        .map(|r| r.unwrap_or('?'))
+                        .collect::<String>()
+                }),
                 text: OsString::from_wide(&text),
-                contains_glob,
             })
         } else {
             None
