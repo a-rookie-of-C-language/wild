@@ -41,16 +41,14 @@ impl LossyOsStringExt for OsString {}
 impl<'a> Iterator for GlobArgs<'a> {
     type Item = ArgOs;
     fn next(&mut self) -> Option<Self::Item> {
-        let mut pattern = vec![];
+        let mut pattern: Option<Vec<u16>> = None;
         let mut text = vec![];
-        let mut contains_glob = false;
         let everything_as_unquoted = cfg!(feature = "glob-quoted-on-windows");
         let has_arg = self.parser.accumulate_next(|c| {
             let (quoted, c) = match c {
                 CharCode::Quoted(c) => (!everything_as_unquoted, c),
                 CharCode::Unquoted(c) => (false, c),
             };
-            text.push(c);
             const Q: u16 = b'?' as u16;
             const A: u16 = b'*' as u16;
             const L: u16 = b'[' as u16;
@@ -58,22 +56,32 @@ impl<'a> Iterator for GlobArgs<'a> {
             match c {
                 Q | A | L | R => {
                     if quoted {
-                        pattern.extend([
-                            u16::from(b'['),
-                            c,
-                            u16::from(b']'),
-                        ]);
+                        if let Some(pattern) = &mut pattern {
+                            pattern.extend([
+                                u16::from(b'['),
+                                c,
+                                u16::from(b']'),
+                            ]);
+                        }
                     } else {
-                        pattern.push(c);
-                        contains_glob = true;
+                        let p = pattern.get_or_insert_with(|| {
+                            text.iter().flat_map(|&c| match c {
+                                Q | A | L | R => [u16::from(b'['), c, u16::from(b']')].into_iter().take(3),
+                                _ => [c, 0, 0].into_iter().take(1),
+                            }).collect()
+                        });
+                        p.push(c);
                     }
                 },
-                _ => pattern.push(c),
+                _ => if let Some(p) = &mut pattern {
+                    p.push(c)
+                },
             };
+            text.push(c);
         });
         if has_arg {
             Some(ArgOs {
-                pattern: contains_glob.then(|| {
+                pattern: pattern.map(|pattern| {
                     char::decode_utf16(pattern)
                         .map(|r| r.unwrap_or('?'))
                         .collect::<String>()
