@@ -74,12 +74,14 @@ impl Iterator for ArgsOs {
 }
 
 impl fmt::Debug for Args {
+    #[cold]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.iter.fmt(f)
     }
 }
 
 impl fmt::Debug for ArgsOs {
+    #[cold]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.args.as_ref().map(|args| args.fmt(f))
             .unwrap_or_else(|| "".fmt(f))

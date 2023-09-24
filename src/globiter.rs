@@ -16,6 +16,7 @@ pub(crate) struct GlobArgs<'argsline> {
 }
 
 impl<'a> fmt::Debug for GlobArgs<'a> {
+    #[cold]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.parser.fmt(f)
     }
@@ -82,6 +83,7 @@ impl<'a> Iterator for GlobArgs<'a> {
 impl<'argsline> GlobArgs<'argsline> {
     /// UTF-16/UCS2 string from `GetCommandLineW`
     #[allow(dead_code)]
+    #[inline]
     pub(crate) fn new(command_line_args_ucs2: &'argsline [u16]) -> Self {
         Self {
             parser: CommandLineWParser::new(command_line_args_ucs2),
