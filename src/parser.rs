@@ -120,6 +120,10 @@ impl<'argsline> CommandLineWParser<'argsline> {
                         for _ in 0..count {
                             push(b);
                         }
+                        // if unqouted and hit a space, then an arg has finished
+                        if !quoted && c == u16::from(b' ') {
+                            return true;
+                        }
                         push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
                         InArg(quoted)
                     },

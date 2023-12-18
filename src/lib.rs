@@ -182,6 +182,7 @@ fn test_parse_1() {
     assert_eq!(r#"\\a"#, parsed(r#"\\\\"a"#));
     assert_eq!(r#"\\a"#, parsed(r#"\\\\"a""#));
     assert_eq!(r#"¥¥"#, parsed(r#"¥¥""#)); // in Unicode this isn't backslash
+    assert_eq!(r#".\path\to\folder\;-rf"#, parsed(r#".\path\to\folder\ -rf"#));
 }
 
 #[test]
