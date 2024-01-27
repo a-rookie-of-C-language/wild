@@ -57,17 +57,14 @@ impl<'a> Iterator for GlobArgs<'a> {
                 Q | A | L | R => {
                     if quoted {
                         if let Some(pattern) = &mut pattern {
-                            pattern.extend([
-                                u16::from(b'['),
-                                c,
-                                u16::from(b']'),
-                            ]);
+                            pattern.extend([L, c, R]);
                         }
                     } else {
                         let p = pattern.get_or_insert_with(|| {
                             text.iter().flat_map(|&c| match c {
-                                Q | A | L | R => [u16::from(b'['), c, u16::from(b']')].into_iter().take(3),
-                                _ => [c, 0, 0].into_iter().take(1),
+                                // type inference picks a slice here, sometimes!
+                                Q | A | L | R => <[u16; 3] as IntoIterator>::into_iter([L, c, R]).take(3),
+                                _ => <[u16; 3] as IntoIterator>::into_iter([c, 0, 0]).take(1),
                             }).collect()
                         });
                         p.push(c);
