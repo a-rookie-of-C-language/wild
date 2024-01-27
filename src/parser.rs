@@ -28,6 +28,7 @@ enum State {
     BetweenArgs,
     InArg(bool),
     OnQuote,
+    /// number + in quotes
     Backslashes(usize, bool),
 }
 
@@ -39,6 +40,10 @@ pub enum CharCode {
     /// This code unit was found outside quotes (you could interpret it as a glob)
     Unquoted(u16),
 }
+
+const SPACE: u16 = b' ' as u16;
+const QUOTE: u16 = b'"' as u16;
+const BACKSLASH: u16 = b'\\' as u16;
 
 /// Given UCS2/potentially-broken-UTF-16 string parses one argument, following
 /// the absolutely bizarre quoting rules of `CommandLineToArgvW`, and returns
@@ -59,19 +64,19 @@ impl<'argsline> CommandLineWParser<'argsline> {
         for &cu in &mut self.line {
             state = match state {
                 BetweenArgs => match cu {
-                    c if c == u16::from(b' ') => BetweenArgs,
-                    c if c == u16::from(b'"') => InArg(true),
-                    c if c == u16::from(b'\\') => Backslashes(1, false),
+                    SPACE => BetweenArgs,
+                    QUOTE => InArg(true),
+                    BACKSLASH => Backslashes(1, false),
                     c => {
                         push(CharCode::Unquoted(c));
                         InArg(false)
                     },
                 },
                 InArg(quoted) => match cu {
-                    c if c == u16::from(b'\\') => Backslashes(1, quoted),
-                    c if quoted && c == u16::from(b'"') => OnQuote,
-                    c if !quoted && c == u16::from(b'"') => InArg(true),
-                    c if !quoted && c == u16::from(b' ') => {
+                    BACKSLASH => Backslashes(1, quoted),
+                    QUOTE if quoted => OnQuote,
+                    QUOTE if !quoted => InArg(true),
+                    SPACE if !quoted => {
                         return true;
                     },
                     c => {
@@ -80,12 +85,12 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     },
                 },
                 OnQuote => match cu {
-                    c if c == u16::from(b'"') => {
+                    QUOTE => {
                         // In quoted arg "" means literal quote and the end of the quoted string (but not arg)
-                        push(CharCode::Quoted(u16::from(b'"')));
+                        push(CharCode::Quoted(QUOTE));
                         InArg(false)
                     },
-                    c if c == u16::from(b' ') => {
+                    SPACE => {
                         return true;
                     },
                     c => {
@@ -94,18 +99,17 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     },
                 },
                 Backslashes(count, quoted) => match cu {
-                    c if c == u16::from(b'\\') => Backslashes(count + 1, quoted),
-                    c if c == u16::from(b'"') => {
+                    BACKSLASH => Backslashes(count + 1, quoted),
+                    QUOTE => {
                         // backslashes followed by a quotation mark are treated as pairs of protected backslashes
-                        let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
+                        let b = if quoted { CharCode::Quoted(BACKSLASH) } else { CharCode::Unquoted(BACKSLASH) };
                         for _ in 0..count/2 {
                             push(b);
                         }
 
                         if count & 1 != 0 {
                             // An odd number of backslashes is treated as followed by a protected quotation mark.
-                            let c = u16::from(b'"');
-                            push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
+                            push(if quoted { CharCode::Quoted(QUOTE) } else { CharCode::Unquoted(QUOTE) });
                             InArg(quoted)
                         } else if quoted {
                             // An even number of backslashes is treated as followed by a word terminator.
@@ -116,26 +120,27 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     },
                     c => {
                         // A string of backslashes not followed by a quotation mark has no special meaning.
-                        let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
+                        let b = if quoted { CharCode::Quoted(BACKSLASH) } else { CharCode::Unquoted(BACKSLASH) };
                         for _ in 0..count {
                             push(b);
                         }
-                        // if unqouted and hit a space, then an arg has finished
-                        if !quoted && c == u16::from(b' ') {
-                            return true;
+                        match c {
+                            SPACE if !quoted => return true,
+                            c => {
+                                push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
+                                InArg(quoted)
+                            },
                         }
-                        push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
-                        InArg(quoted)
                     },
                 },
-            }
+            };
         }
         match state {
             BetweenArgs => false,
             OnQuote | InArg(..) => true,
             Backslashes(count, quoted) => {
                 // A string of backslashes not followed by a quotation mark has no special meaning.
-                let b = if quoted { CharCode::Quoted(u16::from(b'\\')) } else { CharCode::Unquoted(u16::from(b'\\')) };
+                let b = if quoted { CharCode::Quoted(BACKSLASH) } else { CharCode::Unquoted(BACKSLASH) };
                 for _ in 0..count {
                     push(b);
                 }
