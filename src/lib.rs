@@ -15,7 +15,7 @@
 //!
 //! Use `wild::args()` instead of  `std::env::args()` (or `wild::args_os()` instead of  `std::env::args_os()`).
 //!
-//! If you use [Clap](https://lib.rs/crates/clap), use `.get_matches_from(wild::args())` instead of `.get_matches()`.
+//! If you use [Clap](https://lib.rs/crates/clap), use `.get_matches_from(wild::args_os())` instead of `.get_matches()`.
 
 /// An optional, experimental low-level interface for parsing command-line strings from other sources. In most cases [`args`] and [`args_os`] are more appropriate.
 #[cfg(any(test, windows))]
@@ -80,20 +80,7 @@ pub fn args() -> Args {
 #[cfg(windows)]
 #[must_use]
 pub fn args_os() -> ArgsOs {
-    ArgsOs {
-        args: globs(),
-        current_arg_globs: None,
-    }
-}
-
-/// Parses `GetCommandLineW` the same way as `CommandLineToArgvW`,
-/// but escapes quoted glob metacharacters `*`, `?`, `[`, `]` using `[*]` syntax.
-///
-/// Windows-only, unstable.
-#[cfg(windows)]
-#[inline]
-fn globs() -> Option<globiter::GlobArgs<'static>> {
-    raw_command_line().map(|cmd| globiter::GlobArgs::new(cmd))
+    ArgsOs::from_raw_command_line(raw_command_line())
 }
 
 #[cfg(windows)]
@@ -102,17 +89,17 @@ extern "system" {
 }
 
 #[cfg(windows)]
-fn raw_command_line() -> Option<&'static [u16]> {
+fn raw_command_line() -> &'static [u16] {
     unsafe {
         let line_ptr = GetCommandLineW();
         if line_ptr.is_null() {
-            return None;
+            return &[];
         }
         let mut len = 0;
         while *line_ptr.add(len) != 0 {
             len += 1;
         }
-        Some(std::slice::from_raw_parts(line_ptr, len))
+        std::slice::from_raw_parts(line_ptr, len)
     }
 }
 
@@ -135,9 +122,8 @@ fn unquoted(s: &str) -> String {
 }
 
 #[test]
-#[cfg(windows)]
 fn test_actual_args() {
-    assert!(globs().expect("args found").count() >= 1);
+    assert!(args_os().count() >= 1);
 }
 
 #[test]
@@ -175,6 +161,11 @@ fn test_parse_1() {
     assert_eq!(r#"<glob [a-c][d-z]>"#, parsed(r#"[a-c]""[d-z]"#));
     assert_eq!("", parsed(r#"""#));
     assert_eq!("x", parsed(r#"x""#));
+    assert_eq!(r#"\;x;y"#, parsed(r"\ x y"));
+    assert_eq!(r#"\\;x;y"#, parsed(r"\\ x y"));
+    assert_eq!(r#"a\\\;x;y"#, parsed(r"a\\\ x y"));
+    assert_eq!(r#"<glob a\\\*>;x;y"#, parsed(r"a\\\* x y"));
+    assert_eq!(r#"a\\\ x;y"#, parsed(r#""a\\\ x" y"#));
     assert_eq!(r#"\"#, parsed(r"\"));
     assert_eq!(r#"\\"#, parsed(r"\\"));
     assert_eq!(r#"\\\"#, parsed(r"\\\"));
