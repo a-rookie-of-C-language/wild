@@ -42,6 +42,7 @@ pub enum CharCode {
 }
 
 const SPACE: u16 = b' ' as u16;
+const TAB: u16 = b'\t' as u16;
 const QUOTE: u16 = b'"' as u16;
 const BACKSLASH: u16 = b'\\' as u16;
 
@@ -64,7 +65,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
         for &cu in &mut self.line {
             state = match state {
                 BetweenArgs => match cu {
-                    SPACE => BetweenArgs,
+                    SPACE | TAB => BetweenArgs,
                     QUOTE => InArg(true),
                     BACKSLASH => Backslashes(1, false),
                     c => {
@@ -76,7 +77,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
                     BACKSLASH => Backslashes(1, quoted),
                     QUOTE if quoted => OnQuote,
                     QUOTE if !quoted => InArg(true),
-                    SPACE if !quoted => {
+                    SPACE | TAB if !quoted => {
                         return true;
                     },
                     c => {
@@ -90,7 +91,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
                         push(CharCode::Quoted(QUOTE));
                         InArg(false)
                     },
-                    SPACE => {
+                    SPACE | TAB => {
                         return true;
                     },
                     c => {
@@ -125,7 +126,7 @@ impl<'argsline> CommandLineWParser<'argsline> {
                             push(b);
                         }
                         match c {
-                            SPACE if !quoted => return true,
+                            SPACE | TAB if !quoted => return true,
                             c => {
                                 push(if quoted { CharCode::Quoted(c) } else { CharCode::Unquoted(c) });
                                 InArg(quoted)
