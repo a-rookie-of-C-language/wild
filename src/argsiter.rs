@@ -39,13 +39,14 @@ impl Iterator for Args {
     type Item = String;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.iter.next().map(|s| s.to_string_lossy().to_string())
+        self.iter.next().map(|s| s.to_string_lossy().into_owned())
     }
 }
 
 impl Iterator for ArgsOs {
     type Item = OsString;
 
+    #[inline(never)]
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(path) = self.current_arg_globs.as_mut().and_then(first_non_error) {
             return Some(path.into_os_string());

@@ -14,6 +14,8 @@ pub(crate) struct ArgOs {
 /// Iterator retuning glob-escaped arguments. Call `args()` to obtain it.
 #[must_use]
 pub(crate) struct GlobArgs<'argsline> {
+    text_buf: Vec<u16>,
+    pattern_buf: Vec<u16>,
     parser: CommandLineWParser<'argsline>,
 }
 
@@ -40,9 +42,11 @@ impl LossyOsStringExt for OsString {}
 
 impl<'a> Iterator for GlobArgs<'a> {
     type Item = ArgOs;
+
     fn next(&mut self) -> Option<Self::Item> {
-        let mut pattern: Option<Vec<u16>> = None;
-        let mut text = vec![];
+        self.text_buf.clear();
+        self.pattern_buf.clear();
+        let mut has_pattern = false;
         let everything_as_unquoted = cfg!(feature = "glob-quoted-on-windows");
         let has_arg = self.parser.accumulate_next(|c| {
             let (quoted, c) = match c {
@@ -56,34 +60,35 @@ impl<'a> Iterator for GlobArgs<'a> {
             match c {
                 Q | A | L | R => {
                     if quoted {
-                        if let Some(pattern) = &mut pattern {
-                            pattern.extend([L, c, R]);
+                        if has_pattern {
+                            self.pattern_buf.extend([L, c, R]);
                         }
                     } else {
-                        let p = pattern.get_or_insert_with(|| {
-                            text.iter().flat_map(|&c| match c {
+                        if !has_pattern {
+                            has_pattern = true;
+                            self.pattern_buf.extend(self.text_buf.iter().flat_map(|&c| match c {
                                 // type inference picks a slice here, sometimes!
                                 Q | A | L | R => <[u16; 3] as IntoIterator>::into_iter([L, c, R]).take(3),
                                 _ => <[u16; 3] as IntoIterator>::into_iter([c, 0, 0]).take(1),
-                            }).collect()
-                        });
-                        p.push(c);
+                            }));
+                        }
+                        self.pattern_buf.push(c);
                     }
                 },
-                _ => if let Some(p) = &mut pattern {
-                    p.push(c)
+                _ => if has_pattern {
+                    self.pattern_buf.push(c);
                 },
             };
-            text.push(c);
+            self.text_buf.push(c);
         });
         if has_arg {
             Some(ArgOs {
-                pattern: pattern.map(|pattern| {
-                    char::decode_utf16(pattern)
+                pattern: has_pattern.then(|| {
+                    char::decode_utf16(self.pattern_buf.iter().copied())
                         .map(|r| r.unwrap_or('?'))
                         .collect::<String>()
                 }),
-                text: OsString::from_wide(&text),
+                text: OsString::from_wide(&self.text_buf),
             })
         } else {
             None
@@ -98,6 +103,8 @@ impl<'argsline> GlobArgs<'argsline> {
     pub(crate) fn new(command_line_args_ucs2: &'argsline [u16]) -> Self {
         Self {
             parser: CommandLineWParser::new(command_line_args_ucs2),
+            pattern_buf: Vec::new(),
+            text_buf: Vec::new(),
         }
     }
 }
